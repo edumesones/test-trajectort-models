@@ -69,6 +69,11 @@ Variables de entorno: ver `.env.example` (copiar a `.env`, nunca commitear). En 
 1. Verificar Raven (arriba).
 2. Adaptador de `job-fit-agent` (repo `edumesones/job-fit-agent`) como segundo agente en `agents/`.
 3. Desplegar en Vercel siguiendo `docs/deploy-vercel.md` (región `fra1`, Fluid activado, migraciones 0001–0003 en Neon antes del primer deploy). Alternativa: `infra/terraform/` (sin `terraform validate` aún: verificar atributos de los providers con `terraform init && terraform validate`).
-4. Puntos sin verificar, marcados en los docs: si `VERCEL_OIDC_TOKEN` llega como variable de entorno a funciones Python (si no, usar `AI_GATEWAY_API_KEY`), nombres de variables que inyecta la integración de Neon y precio de Raven tras el 31/12/2026.
+4. **Validar en real la estimación de costes Fluid vs clásico** (README, sección "Coste"). Los números actuales son una estimación con LLM y juez simulados y precios sin confirmar (~10× más barato Fluid; CPU activa 0,1 %; a 200 ejecuciones/día ambos modelos caben en las 1.000 GB-h incluidas en Pro). Hay que comprobar si se sostienen:
+   - `uv run python -m benchmarks.fluid_cost.measure --real --out benchmarks/fluid_cost/measurements-real.json` con claves reales → ¿CPU activa sigue ~0,1 %? ¿latencias reales del LLM y de Raven?
+   - Confirmar precios actuales en vercel.com/pricing y vercel.com/docs/fluid-compute/pricing y re-ejecutar `report` con ellos.
+   - Desplegar con `"fluid": true` y con `false`, lanzar la misma carga con `benchmarks/fluid_cost/load.py` y comparar el uso real en el panel de Vercel (Usage → Functions).
+   - Actualizar la sección "Coste" del README con los resultados reales, indicando qué cambió respecto a la estimación, y `benchmarks/fluid_cost/results.md`.
+5. Puntos sin verificar, marcados en los docs: si `VERCEL_OIDC_TOKEN` llega como variable de entorno a funciones Python (si no, usar `AI_GATEWAY_API_KEY`), nombres de variables que inyecta la integración de Neon y precio de Raven tras el 31/12/2026.
 
 Documentación: `README.md`, `docs/arquitectura.md` (incluye variante corporativa AWS/GCP/Azure), `docs/deploy-vercel.md`, `docs/seguridad-y-costes.md`, `docs/sql-server.md`.
