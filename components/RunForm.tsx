@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { createRun, errorMessage, listAgents } from "@/lib/api";
+import { ApiError, createRun, errorMessage, listAgents } from "@/lib/api";
 import { ErrorBanner, Spinner } from "./ui";
 
 const EXAMPLES = [
@@ -27,6 +27,7 @@ export function RunForm() {
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorTitle, setErrorTitle] = useState("Run failed");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +65,13 @@ export function RunForm() {
       const run = await createRun({ task: trimmed, agent });
       router.push(`/runs/${run.id}`);
     } catch (err) {
+      setErrorTitle(
+        err instanceof ApiError && err.isRateLimited
+          ? "Limit reached"
+          : err instanceof ApiError && err.isUnauthorized
+            ? "Signed out"
+            : "Run failed",
+      );
       setError(errorMessage(err));
       setRunning(false);
     }
@@ -168,7 +176,7 @@ export function RunForm() {
         </div>
       )}
 
-      {error && <ErrorBanner title="Run failed">{error}</ErrorBanner>}
+      {error && <ErrorBanner title={errorTitle}>{error}</ErrorBanner>}
     </form>
   );
 }

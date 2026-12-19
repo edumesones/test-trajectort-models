@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Nav } from "@/components/Nav";
+import { auth, isAuthEnabled } from "@/auth";
+import { Nav, type NavUser } from "@/components/Nav";
+import { SessionExpiredBanner } from "@/components/SessionExpiredBanner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,10 +16,17 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const mock = process.env.NEXT_PUBLIC_USE_MOCK === "1";
+  // Login is optional (AUTH_ENABLED=true). When on, lib/api.ts reads data-api-base and calls the
+  // authenticated proxy (/api/proxy/*) instead of the Python function (/api/py/*) directly.
+  const authEnabled = isAuthEnabled();
+  const session = authEnabled ? await auth() : null;
+  const user: NavUser | null = session?.user
+    ? { name: session.user.name ?? null, email: session.user.email ?? null }
+    : null;
   return (
-    <html lang="en">
+    <html lang="en" data-api-base={authEnabled ? "/api/proxy" : undefined}>
       <body className="min-h-screen">
         <a
           href="#main"
@@ -25,7 +34,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         >
           Skip to content
         </a>
-        <Nav />
+        <Nav authEnabled={authEnabled} user={user} />
+        {authEnabled && <SessionExpiredBanner />}
         {mock && (
           <div className="bg-warn-bg px-4 py-1.5 text-center text-xs text-warn">
             Mock mode: showing sample data (NEXT_PUBLIC_USE_MOCK=1)

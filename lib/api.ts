@@ -4,9 +4,23 @@ import type { AgentsResponse, RunRecord, RunRequest, RunsResponse, RunSummary } 
  * Typed client for the FastAPI backend (docs/api-contract.md).
  * Uses relative URLs: in dev next.config.ts rewrites /api/py/* to uvicorn,
  * in production Vercel serves /api/py/* from the Python function (same origin).
+ *
+ * With login enabled (AUTH_ENABLED=true) the root layout renders
+ * <html data-api-base="/api/proxy">, and requests go through the authenticated
+ * Next.js proxy (app/api/proxy/[...path]/route.ts) instead.
  */
 
-const BASE = "/api/py";
+const DIRECT_BASE = "/api/py";
+const PROXY_BASE = "/api/proxy";
+
+/** Fired on window when an API call returns 401 (session expired); see SessionExpiredBanner. */
+export const AUTH_EXPIRED_EVENT = "trajectory-eval:auth-expired";
+
+function apiBase(): string {
+  if (typeof document !== "undefined" && document.documentElement.dataset.apiBase === PROXY_BASE) return PROXY_BASE;
+  return DIRECT_BASE;
+}
+
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "1";
 
 export class ApiError extends Error {
@@ -20,6 +34,10 @@ export class ApiError extends Error {
 
   get isRateLimited(): boolean {
     return this.status === 429;
+  }
+
+  get isUnauthorized(): boolean {
+    return this.status === 401;
   }
 
   get isNotFound(): boolean {
@@ -46,6 +64,8 @@ function formatDetail(detail: unknown): string | null {
 
 function fallbackMessage(status: number): string {
   switch (status) {
+    case 401:
+      return "Your session has expired. Please sign in again.";
     case 400:
       return "The request was rejected.";
     case 404:
@@ -77,13 +97,14 @@ function formatRetryAfter(value: string | null): string | null {
   if (seconds <= 0) return null;
   if (seconds < 90) return `${Math.ceil(seconds)} s`;
   if (seconds < 5400) return `${Math.ceil(seconds / 60)} min`;
-  return `${Math.round(seconds / 3600)} h`;
+  const at = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return `${Math.round(seconds / 3600)} h (around ${at})`;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(`${apiBase()}${path}`, {
       ...init,
       headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers },
       cache: "no-store",
@@ -106,9 +127,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = body && typeof body === "object" && "detail" in body ? formatDetail(body.detail) : null;
     let message = detail ?? fallbackMessage(res.status);
     if (res.status === 429) {
+      // Both the per-hour rate limit and the daily budget arrive as 429 with a `detail`.
       const retry = formatRetryAfter(res.headers.get("Retry-After"));
-      const reason = (detail ?? "too many requests").replace(/\.$/, "");
-      message = `Rate limit reached: ${reason}. ${retry ? `Try again in ${retry}.` : "Please wait a while and try again."}`;
+      const reason = (detail ?? "Too many requests").trim().replace(/\.$/, "");
+      message = `${reason}. ${retry ? `Try again in ${retry}.` : "Please wait a while and try again."}`;
+    }
+    if (res.status === 401) {
+      message = fallbackMessage(401);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
     throw new ApiError(res.status, message);
   }
