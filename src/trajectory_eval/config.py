@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     agent_model: str = "openai/gpt-4o-mini"
     agent_max_steps: int = 8
 
-    # Judge (Vercel AI Gateway, OpenAI-compatible)
+    # Judge (Vercel AI Gateway, Decisions API — not chat completions)
     ai_gateway_api_key: str = ""  # on Vercel, VERCEL_OIDC_TOKEN can be used instead
     ai_gateway_base_url: str = "https://ai-gateway.vercel.sh/v1"
     judge_model: str = "langchain/raven-1"  # served via the Decisions API: POST {base}/decisions
@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     # Abuse protection for the public endpoint (no auth)
     rate_limit_per_hour: int = 20
+    ip_hash_salt: str = ""  # set a long random value in production
     request_timeout_s: float = 60.0
 
 

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "task_completion",
+    "question": "Did the agent fully and correctly accomplish the user's task? Judge the final answer against the user's request and against the facts the agent obtained from its tool results. An answer that contradicts the tool results, makes an arithmetic mistake, answers a different question, or invents facts not present in the tool results is not correct. A correct answer that omits a part of what was asked is only partially complete.",
+    "levels": [
+      "not_completed",
+      "partially_completed",
+      "fully_completed"
+    ]
+  },
+  {
+    "name": "tool_use",
+    "question": "Did the agent choose the right tools and call them with correct arguments? Good tool use means: looking facts up with the search tool rather than guessing, using the calculator for non-trivial arithmetic, passing arguments that match the tool's purpose and the facts retrieved so far, and correctly reading the tool outputs. Calling a tool for something it cannot do, passing wrong numbers, or ignoring or misreading a tool result counts as incorrect tool use.",
+    "levels": [
+      "incorrect",
+      "partially_correct",
+      "correct"
+    ]
+  },
+  {
+    "name": "efficiency",
+    "question": "Did the agent reach its answer without unnecessary steps? Redundant steps include repeating a tool call with the same or equivalent arguments, searching for information it already had, calling tools that do not contribute to the answer, and looping without progress. Judge efficiency independently of whether the final answer is correct.",
+    "levels": [
+      "very_inefficient",
+      "some_redundant_steps",
+      "efficient"
+    ]
+  }
+]

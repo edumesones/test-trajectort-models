@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{.next,.venv,node_modules,tests,scripts,app,components,lib,public,docs}/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/py/:path*", "destination": "/api/index" }
+  ]
+}

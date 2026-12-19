@@ -52,6 +52,7 @@ class Trajectory(BaseModel):
     steps: list[Step]
     final_answer: str | None = None
     stop_reason: StopReason
+    error: str | None = None  # why the agent stopped, when stop_reason == "error"
     usage: Usage = Field(default_factory=Usage)
     latency_ms: float
 
@@ -79,6 +80,17 @@ class Trajectory(BaseModel):
         return messages
 
 
+class CriterionResult(BaseModel):
+    """The judge's answer to one evaluation question."""
+
+    name: str
+    score: float | None = None  # normalised to [0, 1]
+    raw_score: float | None = None  # as returned (probability-weighted level index)
+    confidence: float | None = None
+    probabilities: list[float] | None = None  # per level, worst -> best
+    evidence: str | None = None
+
+
 class Evaluation(BaseModel):
     """Normalised judge output. `raw` always keeps the judge's untouched response."""
 
@@ -86,6 +98,7 @@ class Evaluation(BaseModel):
     verdict: Verdict = "unknown"
     score: float | None = None  # normalised to [0, 1] when the judge gives a score
     reasoning: str | None = None
+    criteria: list[CriterionResult] = Field(default_factory=list)
     raw: dict[str, Any] = Field(default_factory=dict)
     latency_ms: float
 
