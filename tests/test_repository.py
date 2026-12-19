@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy.orm import Session
 
 from tests.storage_support import (  # noqa: F401  (fixtures)
@@ -113,9 +114,41 @@ def test_count_recent_runs(repo: RunRepository, session: Session) -> None:  # no
     session.commit()
 
     since = now - timedelta(hours=1)
-    assert repo.count_recent_runs("a", since) == 2
-    assert repo.count_recent_runs("b", since) == 1
-    assert repo.count_recent_runs("c", since) == 0
+    assert repo.count_recent_runs(since, client_ip_hash="a") == 2
+    assert repo.count_recent_runs(since, client_ip_hash="b") == 1
+    assert repo.count_recent_runs(since, client_ip_hash="c") == 0
+    with pytest.raises(ValueError):
+        repo.count_recent_runs(since)
+
+
+def test_count_recent_runs_by_user_ignores_ip(repo: RunRepository) -> None:  # noqa: F811
+    since = datetime.now(UTC) - timedelta(hours=1)
+    repo.save_run(task="t", agent="stub", trajectory=None, client_ip_hash="a", user_id="u1")
+    repo.save_run(task="t", agent="stub", trajectory=None, client_ip_hash="b", user_id="u1")
+    repo.save_run(task="t", agent="stub", trajectory=None, client_ip_hash="a", user_id="u2")
+    assert repo.count_recent_runs(since, user_id="u1", client_ip_hash="a") == 2
+    assert repo.count_recent_runs(since, user_id="u3") == 0
+
+
+def test_user_id_round_trip(repo: RunRepository) -> None:  # noqa: F811
+    saved = repo.save_run(task="t", agent="stub", trajectory=make_trajectory(), user_id="a@b.c")
+    assert saved.user_id == "a@b.c"
+    assert repo.list_runs()[0].user_id == "a@b.c"
+    anonymous = repo.save_run(task="t", agent="stub", trajectory=None)
+    assert anonymous.user_id is None
+
+
+def test_total_cost_since(repo: RunRepository, session: Session) -> None:  # noqa: F811
+    now = datetime.now(UTC)
+    assert repo.total_cost_since(now - timedelta(days=1)) == 0.0
+    repo.save_run(task="t", agent="stub", trajectory=make_trajectory())  # cost 0.0001
+    repo.save_run(task="t", agent="stub", trajectory=None)  # unknown cost counts as 0
+    old = repo.save_run(task="t", agent="stub", trajectory=make_trajectory())
+    row = session.get(RunRow, old.id)
+    assert row is not None
+    row.created_at = now - timedelta(days=2)
+    session.commit()
+    assert repo.total_cost_since(now - timedelta(hours=1)) == pytest.approx(0.0001)
 
 
 def test_criteria_round_trip(repo: RunRepository) -> None:  # noqa: F811

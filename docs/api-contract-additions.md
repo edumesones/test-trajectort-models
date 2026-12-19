@@ -17,3 +17,8 @@ Notes on existing routes:
   An agent failure takes precedence in `error` (`"Agent failed: ..."` or
   `"Agent stopped with an error: ..."`); errored trajectories are still judged.
 - OpenAPI docs: `GET /api/py/docs`, schema at `GET /api/py/openapi.json`.
+
+
+## Interactive docs
+
+`/api/py/docs` and `/api/py/openapi.json` return 404 when `AUTH_ENABLED=true` or `EXPOSE_DOCS=false`; they are public only in open-demo mode.

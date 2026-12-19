@@ -118,6 +118,7 @@ class RunRecord(BaseModel):
     trajectory: Trajectory | None = None
     evaluation: Evaluation | None = None
     error: str | None = None
+    user_id: str | None = None  # the signed-in user, when auth is enabled
 
 
 class RunSummary(BaseModel):
@@ -133,3 +134,4 @@ class RunSummary(BaseModel):
     n_steps: int = 0
     latency_ms: float | None = None
     error: str | None = None
+    user_id: str | None = None

@@ -70,8 +70,11 @@ class RunRepository:
         trajectory: Trajectory | None,
         error: str | None = None,
         client_ip_hash: str | None = None,
+        user_id: str | None = None,
     ) -> RunRecord:
-        row = RunRow(task=task, agent=agent, error=error, client_ip_hash=client_ip_hash)
+        row = RunRow(
+            task=task, agent=agent, error=error, client_ip_hash=client_ip_hash, user_id=user_id
+        )
         if trajectory is not None:
             row.trajectory = trajectory.model_dump(mode="json")
             row.agent_model = trajectory.model
@@ -151,6 +154,7 @@ class RunRepository:
                     RunRow.n_steps,
                     RunRow.latency_ms,
                     RunRow.error,
+                    RunRow.user_id,
                 )
             )
             .order_by(RunRow.created_at.desc(), RunRow.id)
@@ -173,17 +177,34 @@ class RunRepository:
                     n_steps=r.n_steps,
                     latency_ms=r.latency_ms,
                     error=_run_error(r, ev),
+                    user_id=r.user_id,
                 )
             )
         return summaries
 
-    def count_recent_runs(self, client_ip_hash: str, since: datetime) -> int:
-        stmt = (
-            select(func.count())
-            .select_from(RunRow)
-            .where(RunRow.client_ip_hash == client_ip_hash, RunRow.created_at >= since)
-        )
+    def count_recent_runs(
+        self,
+        since: datetime,
+        *,
+        client_ip_hash: str | None = None,
+        user_id: str | None = None,
+    ) -> int:
+        """Runs since ``since`` by one client, identified by user (preferred) or IP hash."""
+        if user_id is not None:
+            key = RunRow.user_id == user_id
+        elif client_ip_hash is not None:
+            key = RunRow.client_ip_hash == client_ip_hash
+        else:
+            raise ValueError("count_recent_runs needs client_ip_hash or user_id")
+        stmt = select(func.count()).select_from(RunRow).where(key, RunRow.created_at >= since)
         return self.session.scalar(stmt) or 0
+
+    def total_cost_since(self, since: datetime) -> float:
+        """Summed agent ``cost_usd`` of all runs since ``since`` (unknown costs count as 0)."""
+        stmt = select(func.coalesce(func.sum(RunRow.cost_usd), 0.0)).where(
+            RunRow.created_at >= since
+        )
+        return float(self.session.scalar(stmt) or 0.0)
 
     # ------------------------------------------------------------------ helpers
 
@@ -209,4 +230,5 @@ class RunRepository:
             ),
             evaluation=_to_evaluation(latest) if latest is not None else None,
             error=_run_error(row, latest),
+            user_id=row.user_id,
         )

@@ -7,12 +7,17 @@ Two tables:
   trajectories can be re-judged (another judge model, a new prompt) without running
   the agent again. The "current" evaluation of a run is its most recent one.
 
-Works on sqlite (local dev, tests) and Postgres (Neon in production). JSON columns
-become ``JSONB`` on Postgres.
+Works on sqlite (local dev, tests), Postgres (Neon in production) and SQL Server
+(``mssql+pyodbc://``, optional extra ``mssql``). JSON columns become ``JSONB`` on
+Postgres and JSON-encoded ``NVARCHAR(MAX)`` on SQL Server, which has no JSON type.
+Free text (`TextType`) is ``TEXT`` elsewhere and ``NVARCHAR(max)`` on SQL Server: plain
+``Text`` would be ``VARCHAR(max)`` (mangles accents) and ``UnicodeText`` becomes the
+deprecated ``NTEXT`` whenever the server version is unknown (offline DDL).
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -28,11 +33,13 @@ from sqlalchemy import (
     Integer,
     MetaData,
     String,
-    Text,
+    TypeDecorator,
+    UnicodeText,
     Uuid,
     create_engine,
     event,
 )
+from sqlalchemy.dialects.mssql import NVARCHAR
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import (
@@ -45,7 +52,23 @@ from sqlalchemy.orm import (
 )
 from sqlalchemy.pool import NullPool, StaticPool
 
-JSONType = JSON().with_variant(JSONB(), "postgresql")
+TextType = UnicodeText().with_variant(NVARCHAR(), "mssql")  # NVARCHAR() = NVARCHAR(max)
+
+
+class JSONText(TypeDecorator[Any]):
+    """JSON stored as ``NVARCHAR(max)``, for SQL Server (which has no JSON type)."""
+
+    impl = NVARCHAR
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect: Any) -> str | None:
+        return None if value is None else json.dumps(value, ensure_ascii=False)
+
+    def process_result_value(self, value: Any, dialect: Any) -> Any:
+        return None if value is None else json.loads(value)
+
+
+JSONType = JSON().with_variant(JSONB(), "postgresql").with_variant(JSONText(), "mssql")
 
 # Deterministic constraint names, so Alembic migrations are stable across backends.
 NAMING_CONVENTION = {
@@ -74,7 +97,7 @@ class RunRow(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    task: Mapped[str] = mapped_column(Text)
+    task: Mapped[str] = mapped_column(TextType)
     agent: Mapped[str] = mapped_column(String(100))
     agent_model: Mapped[str | None] = mapped_column(String(200))
     # Serialised `schemas.Trajectory`; NULL when the agent crashed before producing one.
@@ -85,9 +108,11 @@ class RunRow(Base):
     prompt_tokens: Mapped[int | None] = mapped_column(Integer)
     completion_tokens: Mapped[int | None] = mapped_column(Integer)
     cost_usd: Mapped[float | None] = mapped_column(Float)
-    error: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(TextType)
     # sha256(salt + ip) hex digest; the raw IP is never stored.
     client_ip_hash: Mapped[str | None] = mapped_column(String(64))
+    # Authenticated user (X-Auth-User) when auth is enabled; NULL for anonymous runs.
+    user_id: Mapped[str | None] = mapped_column(String(320))
 
     evaluations: Mapped[list[EvaluationRow]] = relationship(
         back_populates="run",
@@ -99,6 +124,7 @@ class RunRow(Base):
     __table_args__ = (
         Index("ix_runs_created_at", "created_at"),
         Index("ix_runs_client_ip_hash_created_at", "client_ip_hash", "created_at"),
+        Index("ix_runs_user_id_created_at", "user_id", "created_at"),
     )
 
 
@@ -111,11 +137,11 @@ class EvaluationRow(Base):
     judge_model: Mapped[str] = mapped_column(String(200))
     verdict: Mapped[str | None] = mapped_column(String(16))  # NULL when the judge failed
     score: Mapped[float | None] = mapped_column(Float)
-    reasoning: Mapped[str | None] = mapped_column(Text)
+    reasoning: Mapped[str | None] = mapped_column(TextType)
     criteria: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONType)
     raw: Mapped[dict[str, Any] | None]
     latency_ms: Mapped[float | None] = mapped_column(Float)
-    error: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(TextType)
 
     run: Mapped[RunRow] = relationship(back_populates="evaluations")
 

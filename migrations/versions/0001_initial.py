@@ -11,12 +11,17 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from trajectory_eval.db import JSONText, TextType
+
 revision: str = "0001"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-JSONType = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
+# SQL Server has no JSON type: JSON-encoded NVARCHAR(MAX) there (see trajectory_eval.db).
+JSONType = (
+    sa.JSON().with_variant(postgresql.JSONB(), "postgresql").with_variant(JSONText(), "mssql")
+)
 
 
 def upgrade() -> None:
@@ -24,7 +29,7 @@ def upgrade() -> None:
         "runs",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("task", sa.Text(), nullable=False),
+        sa.Column("task", TextType, nullable=False),
         sa.Column("agent", sa.String(length=100), nullable=False),
         sa.Column("agent_model", sa.String(length=200), nullable=True),
         sa.Column("trajectory", JSONType, nullable=True),
@@ -34,7 +39,7 @@ def upgrade() -> None:
         sa.Column("prompt_tokens", sa.Integer(), nullable=True),
         sa.Column("completion_tokens", sa.Integer(), nullable=True),
         sa.Column("cost_usd", sa.Float(), nullable=True),
-        sa.Column("error", sa.Text(), nullable=True),
+        sa.Column("error", TextType, nullable=True),
         sa.Column("client_ip_hash", sa.String(length=64), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_runs")),
     )
@@ -49,10 +54,10 @@ def upgrade() -> None:
         sa.Column("judge_model", sa.String(length=200), nullable=False),
         sa.Column("verdict", sa.String(length=16), nullable=True),
         sa.Column("score", sa.Float(), nullable=True),
-        sa.Column("reasoning", sa.Text(), nullable=True),
+        sa.Column("reasoning", TextType, nullable=True),
         sa.Column("raw", JSONType, nullable=True),
         sa.Column("latency_ms", sa.Float(), nullable=True),
-        sa.Column("error", sa.Text(), nullable=True),
+        sa.Column("error", TextType, nullable=True),
         sa.ForeignKeyConstraint(
             ["run_id"],
             ["runs.id"],

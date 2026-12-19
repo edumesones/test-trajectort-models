@@ -24,10 +24,19 @@ class Settings(BaseSettings):
     # Storage: Postgres on Neon in prod; sqlite works for local dev and tests
     database_url: str = "sqlite:///./trajectory_eval.db"
 
-    # Abuse protection for the public endpoint (no auth)
-    rate_limit_per_hour: int = 20
+    # Optional login (docs/internal-auth.md). Off: the API is public, keyed by client IP.
+    auth_enabled: bool = False
+    internal_api_secret: str = ""  # HMAC key shared with Next.js; required when auth is on
+
+    # Abuse protection: per client (user when auth is on, else IP) and global spend
+    rate_limit_per_hour: int = 20  # runs per client per rolling hour; 0 disables
+    daily_budget_usd: float = 0.0  # agent cost across all users per UTC day; 0 disables
     ip_hash_salt: str = ""  # set a long random value in production
     request_timeout_s: float = 60.0
+
+    # Operations
+    log_level: str = "INFO"
+    expose_docs: bool = True  # /api/py/docs and /openapi.json; always hidden when auth is on
 
 
 @lru_cache

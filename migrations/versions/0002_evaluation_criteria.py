@@ -11,12 +11,17 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from trajectory_eval.db import JSONText
+
 revision: str = "0002"
 down_revision: str | Sequence[str] | None = "0001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-JSONType = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
+# SQL Server has no JSON type: JSON-encoded NVARCHAR(MAX) there (see trajectory_eval.db).
+JSONType = (
+    sa.JSON().with_variant(postgresql.JSONB(), "postgresql").with_variant(JSONText(), "mssql")
+)
 
 
 def upgrade() -> None:
