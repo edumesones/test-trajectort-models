@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.db
+.env
+.env.local
+node_modules/
+.next/
+out/
+.vercel/
+next-env.d.ts
