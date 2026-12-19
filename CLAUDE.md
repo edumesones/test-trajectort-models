@@ -30,7 +30,8 @@ uv run trajectory-eval run "¿Cuánto cuesta el plan Team para 4 usuarios al añ
 uv run pytest                # tests (sin red: todo con mocks)
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src api          # strict
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm run build && npm run test:auth
+uv run python -m benchmarks.fluid_cost.report --legacy-price-per-gb-hour 0.18   # coste Fluid vs clásico
 
 uv run alembic upgrade head  # migraciones (DATABASE_URL; por defecto sqlite local)
 uv run alembic revision --autogenerate -m "..."   # tras cambiar db.py; luego `alembic check`
@@ -56,10 +57,18 @@ Variables de entorno: ver `.env.example` (copiar a `.env`, nunca commitear). En 
 - Next.js 16 tiene cambios incompatibles con versiones anteriores: consultar `node_modules/next/dist/docs/` antes de tocar config, middleware/proxy o routing.
 - Tests sin red: OpenAI SDK sobre `httpx.MockTransport`, Raven con `httpx.MockTransport`, DB en sqlite. Postgres real opcional con `TEST_DATABASE_URL`.
 - Secretos solo por variables de entorno. Nunca SQL libre generado por el LLM contra bases del cliente: tools con consultas parametrizadas y usuario de solo lectura.
-- Login opcional (`AUTH_ENABLED`, desactivado por defecto): contrato Next.js → Python en `docs/internal-auth.md`.
+- Login opcional (`AUTH_ENABLED`, desactivado por defecto): Auth.js (Entra ID / GitHub) en Next.js; con login activo el navegador llama a `/api/proxy/*`, que firma con HMAC (`INTERNAL_API_SECRET`) y reenvía a `/api/py/*`. Contrato en `docs/internal-auth.md`; el mismo vector de prueba está fijado en `tests/test_security.py` y `lib/internal-auth.test.mjs` — si cambias la firma, cambia ambos.
+- Protecciones en la API: rate limit en DB (por IP o por usuario), tope diario global `DAILY_BUDGET_USD`, cuerpo máx. 64 KB, 500 sin trazas, docs ocultas con login o `EXPOSE_DOCS=false`. Logs JSON con `request_id` (`observability.py`, `middleware.py`); el texto de la tarea solo a nivel DEBUG.
+- SQL Server como base de resultados: tipos y migraciones compatibles (`mssql+pyodbc`, extra `mssql`), pero el runtime de Vercel no trae el driver ODBC → con SQL Server la API va en contenedor. Ver `docs/sql-server.md`.
+- Next.js 16: el middleware se llama `proxy.ts`. CSP y cabeceras de seguridad en `next.config.ts`; `AUTH_ENABLED` se lee también en build (redesplegar al cambiarlo).
+- Secretos: `pre-commit install` (gitleaks + ruff). La CI (`.github/workflows/`) pasa lint, tipos, tests, build, sincronía de `requirements.txt`, gitleaks, pip-audit y npm audit.
+- Tras cambiar `db.py`: nueva migración en `migrations/versions/` y `alembic check` sin diferencias; en Neon aplicar con la URL directa (no pooled).
 
 ## Siguientes pasos previstos
 
 1. Verificar Raven (arriba).
 2. Adaptador de `job-fit-agent` (repo `edumesones/job-fit-agent`) como segundo agente en `agents/`.
-3. Desplegar en Vercel siguiendo `docs/deploy-vercel.md`.
+3. Desplegar en Vercel siguiendo `docs/deploy-vercel.md` (región `fra1`, Fluid activado, migraciones 0001–0003 en Neon antes del primer deploy). Alternativa: `infra/terraform/` (sin `terraform validate` aún: verificar atributos de los providers con `terraform init && terraform validate`).
+4. Puntos sin verificar, marcados en los docs: si `VERCEL_OIDC_TOKEN` llega como variable de entorno a funciones Python (si no, usar `AI_GATEWAY_API_KEY`), nombres de variables que inyecta la integración de Neon y precio de Raven tras el 31/12/2026.
+
+Documentación: `README.md`, `docs/arquitectura.md` (incluye variante corporativa AWS/GCP/Azure), `docs/deploy-vercel.md`, `docs/seguridad-y-costes.md`, `docs/sql-server.md`.

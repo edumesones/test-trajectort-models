@@ -1,0 +1,26 @@
+# Copy to terraform.tfvars (git-ignored) or pass as TF_VAR_* environment variables.
+# Secrets are better as env vars: export TF_VAR_vercel_api_token=... etc.
+
+vercel_team  = "client-team-slug"
+github_repo  = "client-org/trajectory-eval"
+project_name = "trajectory-eval"
+
+neon_region = "aws-eu-central-1"
+
+agent_model         = "openai/gpt-4o-mini"
+rate_limit_per_hour = 20
+daily_budget_usd    = 5
+
+auth_enabled                   = false
+auth_microsoft_entra_id_id     = ""
+auth_microsoft_entra_id_issuer = "" # https://login.microsoftonline.com/<tenant-id>/v2.0
+auth_github_id                 = ""
+auth_allowed_emails            = "" # e.g. "@client.com"
+
+# Secrets (prefer TF_VAR_*):
+# vercel_api_token               = "..."
+# neon_api_key                   = "..."
+# openrouter_api_key             = "sk-or-v1-..."
+# ai_gateway_api_key             = ""
+# auth_microsoft_entra_id_secret = ""
+# auth_github_secret             = ""

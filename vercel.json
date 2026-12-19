@@ -1,9 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "fluid": true,
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{.next,.venv,node_modules,tests,scripts,app,components,lib,public,docs}/**"
+      "includeFiles": "src/**",
+      "excludeFiles": "{.next,.venv,node_modules,tests,scripts,app,components,lib,public,docs,infra,migrations,benchmarks}/**"
     }
   },
   "rewrites": [

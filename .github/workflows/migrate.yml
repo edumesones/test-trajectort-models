@@ -1,0 +1,48 @@
+name: Migrate database
+
+# Manual: Actions > Migrate database > Run workflow.
+# Needs the repository/environment secret DATABASE_URL_DIRECT = Neon's *direct*
+# (non-pooled) connection string. Using a GitHub Environment lets you require a
+# reviewer before migrations run against production.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "GitHub Environment holding DATABASE_URL_DIRECT"
+        type: choice
+        options: [production, preview]
+        default: production
+      revision:
+        description: "Alembic target revision"
+        type: string
+        default: head
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+
+      - run: uv sync --locked --no-dev
+
+      - name: Current revision
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: uv run --no-dev alembic current
+
+      - name: alembic upgrade
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          REVISION: ${{ inputs.revision }}
+        run: uv run --no-dev alembic upgrade "$REVISION"

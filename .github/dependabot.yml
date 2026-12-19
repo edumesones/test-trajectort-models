@@ -1,0 +1,30 @@
+version: 2
+
+updates:
+  # Python: Dependabot reads pyproject.toml + uv.lock. After a Python update,
+  # CI fails until requirements.txt is regenerated (see ci.yml) - run the uv export
+  # command on the Dependabot branch and push.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Keeps the SHA-pinned actions (and their "# vX.Y.Z" comments) up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

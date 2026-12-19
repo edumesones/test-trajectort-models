@@ -1,0 +1,35 @@
+# gitleaks configuration (gitleaks >= 8.25 for [[allowlists]]; CI pins v8.30.1).
+#   gitleaks git -v .                # whole git history
+#   gitleaks dir -v .                # working tree (also scans untracked files)
+title = "trajectory-eval"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Build output, dependencies and local tooling (never committed)"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.terraform/''',
+  '''(^|/)\.(mypy|ruff|pytest)_cache/''',
+  '''(^|/)scripts/spike_output/''',
+]
+
+[[allowlists]]
+description = "Documented placeholders and test fixtures"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)infra/terraform/terraform\.tfvars\.example$''',
+  '''(^|/)tests/fixtures/''',
+]
+
+[[allowlists]]
+description = "Obvious dummy values used in tests and docs"
+regexTarget = "match"
+regexes = [
+  '''(?i)test-(secret|salt|key|token)''',
+  '''(?i)replace(-with-long-random-value|-me)''',
+  '''(?i)dummy|placeholder''',
+]
